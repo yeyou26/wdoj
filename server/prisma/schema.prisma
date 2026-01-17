@@ -1,0 +1,116 @@
+// Prisma schema for WDOJ
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum DuelStatus {
+  PREPARING
+  READY
+  RUNNING
+  ENDED
+}
+
+enum DuelMode {
+  TIMED
+  SPEED
+}
+
+enum ParticipantStatus {
+  ACTIVE
+  EXITED
+}
+
+enum SubmissionStatus {
+  PENDING
+  CORRECT
+  WRONG
+}
+
+model User {
+  id           String            @id @default(cuid())
+  username     String            @unique
+  passwordHash String
+  role         Role              @default(USER)
+  createdAt    DateTime          @default(now())
+  createdDuels Duel[]            @relation("Creator")
+  participants DuelParticipant[]
+  submissions  Submission[]
+}
+
+model Duel {
+  id               String            @id @default(cuid())
+  name             String
+  creatorId        String
+  creator          User              @relation("Creator", fields: [creatorId], references: [id])
+  status           DuelStatus        @default(PREPARING)
+  mode             DuelMode
+  startAt          DateTime
+  endAt            DateTime
+  durationMinutes  Int
+  penaltyMinutes   Int               @default(5)
+  roomPasswordHash String?
+  hasPassword      Boolean           @default(false)
+  pdfPath          String
+  docxPath         String
+  mdPath           String
+  pdfOriginalName  String
+  docxOriginalName String
+  answerRaw        String
+  answerKey        Json
+  isVisible        Boolean           @default(false)
+  createdAt        DateTime          @default(now())
+  participants     DuelParticipant[]
+  submissions      Submission[]
+}
+
+model DuelParticipant {
+  id           String            @id @default(cuid())
+  duelId       String
+  userId       String
+  status       ParticipantStatus @default(ACTIVE)
+  joinedAt     DateTime          @default(now())
+  exitedAt     DateTime?
+  hasSubmitted Boolean           @default(false)
+  firstSubmitAt DateTime?
+  duel         Duel              @relation(fields: [duelId], references: [id])
+  user         User              @relation(fields: [userId], references: [id])
+
+  @@unique([duelId, userId])
+}
+
+model Submission {
+  id             String           @id @default(cuid())
+  duelId         String
+  userId         String
+  questionNumber Int
+  blankIndex     Int
+  content        String
+  status         SubmissionStatus @default(PENDING)
+  createdAt      DateTime         @default(now())
+  judgedAt       DateTime?
+  duel           Duel             @relation(fields: [duelId], references: [id])
+  user           User             @relation(fields: [userId], references: [id])
+}
+
+model AppConfig {
+  id                        Int      @id
+  submissionLimitPerMinute  Int      @default(100)
+  maxContentLength          Int      @default(1000)
+  statusLabelUnsubmitted    String   @default("Unsubmitted")
+  statusLabelSubmitted      String   @default("Submitted")
+  statusLabelJudging        String   @default("Judging")
+  statusLabelCorrect        String   @default("Correct")
+  statusLabelWrong          String   @default("Wrong")
+  updatedAt                 DateTime @default(now())
+}
